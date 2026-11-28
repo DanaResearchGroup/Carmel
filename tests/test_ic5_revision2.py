@@ -198,7 +198,9 @@ def test_cases_1_and_2_are_untouched(case: str) -> None:
     raw = (ROOT / "benchmarks" / case / "contract.json").read_bytes()
     assert canonical_sha256(json.loads(raw)) == FROZEN_REVISIONS[case]
     loader = n_heptane.load_contract if case == "n-heptane-low-t" else n_pentane.load_contract
-    assert loader(ROOT / "benchmarks" / case / "contract.json").revision.number == 2
+    # Case 1 has since moved to its own revision 3 (OH* d/dt max); case 3's A2 left it at 2.
+    expected = 3 if case == "n-heptane-low-t" else 2
+    assert loader(ROOT / "benchmarks" / case / "contract.json").revision.number == expected
 
 
 @pytest.mark.skipif(not LOCAL_RUNS or not ARCHIVE.is_file(), reason="local pinned archive unavailable")

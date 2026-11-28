@@ -258,7 +258,11 @@ the execution row's brackets also participate in its checkpoint fingerprint.
 Event definitions follow the T3 experimental numerical path: `max` selects the first maximum;
 `d/dt max` selects the first maximum positive `numpy.gradient(values, times)` slope;
 `1/2 max` interpolates the first rising half-absolute-peak crossing; `d/dt max extrapolated`
-intersects the maximum-slope tangent with the initial target baseline. Species traces use mole
+intersects the maximum-slope tangent with the initial target baseline. The applied criterion is
+the stored one, except that every `OH*`/`OHV` target is scored at `d/dt max` (case-1 contract
+revision 3; lock criterion `exact_target_and_source_definition_t3_v2_ohstar_ddt`), because the
+appended reversible OH\* quenching leaves a flat post-ignition plateau whose global maximum is
+numerical noise. Each row records the stored and the applied criterion. Species traces use mole
 fractions, pressure uses Pa, and temperature uses K. T3's history-free trace-span and settled-tail
 checks establish that the event finishes within the trace. For the excited targets in the
 shared alias map (`OH*`/`OHV`, `CH*`/`CHV`), the span check is relative:

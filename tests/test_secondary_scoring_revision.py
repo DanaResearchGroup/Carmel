@@ -18,6 +18,7 @@ from carmel.benchmarks import cantera_worker as worker
 from carmel.benchmarks import holdout, holdout_idt, iso_pentane, n_heptane, n_pentane
 from carmel.benchmarks.schema import validate_contract_json
 from tests.ic5_acceptance import reverse_a2
+from tests.test_ohstar_ddt_revision3 import _rev2_document
 
 ROOT = Path(__file__).resolve().parents[1]
 # Opt-in directory of local pinned evidence; when unset, the real-data tests skip.
@@ -60,9 +61,14 @@ def test_contract_revision_is_required_and_entire_document_is_frozen(case: str, 
     """Verify the historical predecessor and reject unrecorded changes in every case."""
     path = ROOT / "benchmarks" / case / "contract.json"
     document = json.loads(path.read_bytes())
-    assert validate_contract_json(path.read_bytes()).revision.number == 2
-    assert loader(path).revision.number == 2
+    expected = 3 if case == "n-heptane-low-t" else 2
+    assert validate_contract_json(path.read_bytes()).revision.number == expected
+    assert loader(path).revision.number == expected
     previous = reverse_a2(document) if case == "iso-pentane-low-t" else copy.deepcopy(document)
+    if case == "n-heptane-low-t":
+        # Revision 3 keeps revision 2's record verbatim; undo it, then continue the chain from
+        # revision 2 back to its own predecessor.
+        previous = _rev2_document(previous)
     revision = previous.pop("revision")
     previous["scoring"].pop("target_chemistry")
     previous["scoring"].pop("excited_state_submechanism_sha256", None)
