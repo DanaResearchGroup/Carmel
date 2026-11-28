@@ -37,7 +37,32 @@ JSR section and scoring do not change.
 
 **Authority.** The owner's ruling of 2026-11-28.
 
-**Effect.** EFFECT-PENDING-RESCORE
+**Effect.** Measured by one re-score of both mechanisms with this revision's code (Cantera
+3.2.0, row ceiling 3600 s), against the revision-2 reports. The paired gap uses the committed
+`idt_separation` (10 000 replicates, seed 20261018):
+
+| score | revision 2 | revision 3 |
+| --- | --- | --- |
+| v_old aggregate | 0.2951 (187/189) | 0.1688 (189/189) |
+| v_new aggregate | 0.1574 (189/189) | 0.1540 (189/189) |
+| v_old target 600–1000 K | 0.3038 (123/124) | 0.1741 (124/124) |
+| v_new target 600–1000 K | 0.1370 (124/124) | 0.1322 (124/124) |
+| gap v_old − v_new | 0.1367 [0.0655, 0.2154], 187 rows | 0.0148 [−0.0007, 0.0302], 189 rows |
+| shock-tube gap | 0.160 [0.083, 0.246] | 0.0274 [0.0123, 0.0419] |
+| RCM-ideal gap | −0.1318 [−0.1704, −0.0804] | unchanged |
+
+- Primary gap 0.015, 95 % CI [-0.0007, 0.030], does not exclude 0; shock tubes favour v_new,
+  RCM favours v_old.
+- Only `OH*` rows moved. No pressure or `CH*` row changed, and the coverage gate passes for
+  both mechanisms.
+- **v_old:** the 11 plateau rows moved 97–99.9 % earlier. Shen 2009-6 `:3` and `:11`, refused
+  before as `source_delay_outside_horizon`, are now scored. No other refusal changed. The other
+  `OH*` rows moved by 7.7 % or less.
+- **v_new:** Shen 2009-2 `:2,5,6,7` moved 20–39 % earlier. The other `OH*` rows moved by 6.9 %
+  or less.
+- **New pick ÷ ΔT 400 K time:** 0.943–1.038 on all 59 v_old `OH*` rows, and 0.962–1.123 on
+  v_new. One v_new row lies outside 0.9–1.1: Shen 2009-2 `:8`, at 1.123. Its revision-2 pick
+  was already at 1.143 (2.375 ms / 2.078 ms); the fix moved it toward the model's ΔT 400 K time.
 
 ## Secondary-score revision 2
 
