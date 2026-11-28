@@ -1,5 +1,44 @@
 # Frozen n-heptane low-temperature benchmark
 
+## Secondary-score revision 3
+
+On 2026-11-28 the owner ruled that every `OH*` ignition row is scored at its `d/dt max`.
+This is revision 3 of the contract. The previous contract byte SHA-256 is
+`8aa0c73cbfc59731655fcf5322cdd6b5ed119f8ab25a603b14557683933250d2` (revision 2). The
+revision record keeps the revision-2 record verbatim in `previous_revision`, so the chain
+stays checkable back to `7cd90d05…`.
+
+**The fault.** Every IDT request appends the pinned FFCM-1 OH\*/CH\* submechanism, whose
+quenching steps are reversible (`OH* + M <=> OH + M`). After ignition, OH\* therefore
+settles on a flat equilibrium plateau with OH. In the frozen reactor (adiabatic, constant
+volume, 1 s) that plateau holds within 0.03 % to the horizon, and integrator-level wiggles
+on it decide the global maximum. The Shen 2009 records store `type: max`, so on 11 v_old
+rows (Shen 2009-6 `:0,1,2,4,5,6,7,8,9,10,12`) the `max` pick landed 38–1 384× after the
+main ignition, at 25 ms to 0.40 s. Two more (`:3`, `:11`) landed past 1 s and were refused
+as `source_delay_outside_horizon`. Those rows carried most of the v_old − v_new gap that
+revision 2's first scoring reported.
+
+**The rule.** Every row whose ignition target is `OH*` (or its alias `OHV`) is scored at
+the steepest rise of its trace (`d/dt max`), whatever criterion its record stores. This is
+one uniform target rule, not a per-row list. In the frozen holdout it covers all 59 `OH*`
+rows, all Shen 2009, all stored as `max`. `CH*` (115 rows, stored `d/dt max`), pressure
+and every other target keep their stored criterion. Each row's output keeps the stored
+criterion in `ignition_type` and states the applied one in `applied_ignition_type`. The
+contract field `scoring.ohstar_ignition_criterion` must equal the worker's rule, or the
+harness refuses to run.
+
+**Identity.** The simulation lock's IDT criterion is now
+`exact_target_and_source_definition_t3_v2_ohstar_ddt`, with
+`criterion_by_target = {"OH*": "d/dt max"}`. Reports scored under
+`exact_target_and_source_definition_t3_v1` keep that lock: they are not re-judged, their
+checkpoints do not resume under the new lock, and they cannot be paired with new reports.
+The lock is shared by every case, so the case-2 and case-3 lock SHA changes too; their
+JSR section and scoring do not change.
+
+**Authority.** The owner's ruling of 2026-11-28.
+
+**Effect.** EFFECT-PENDING-RESCORE
+
 ## Secondary-score revision 2
 
 Before any candidate was scored, the owner authorized revision 2 of this contract.
@@ -38,7 +77,8 @@ Its provenance records the complete reaction list and both upstream pins:
 | [mech-FFCM1](https://web.stanford.edu/group/haiwanglab/FFCM1/download/mech-FFCM1) | `a0ec06a8ed857a4eb5e4a844100515e5e113f6e45ebb88119f18b7794656a7cb` |
 | [thermdat](https://web.stanford.edu/group/haiwanglab/FFCM1/download/thermdat) | `b346582aba5a59776f33e0c6188d271832278a89b55d9a6e2d62bf379ffc799e` |
 
-Stored ignition definitions are retained. A shared resolver accepts only the
+Stored ignition definitions are retained (revision 3 scores `OH*` rows at `d/dt max`;
+see above). A shared resolver accepts only the
 `OH*` ↔ `OHV` and `CH*` ↔ `CHV` aliases; an unknown excited label remains refused.
 The pin and aliases enter the simulation lock, and the augmented mechanism enters
 the checkpoint identity. Reports record every replaced and appended reaction.

@@ -407,7 +407,7 @@ def fake_harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[dict[
         mechanisms={"v_old": pin, "v_new": pin},
         thermo_source=pin,
         case="n-heptane-low-t",
-        scoring=SimpleNamespace(secondary_groups=("shock-tube", "RCM-ideal")),
+        scoring=SimpleNamespace(secondary_groups=("shock-tube", "RCM-ideal"), ohstar_ignition_criterion="d/dt max"),
     )
     monkeypatch.setattr(idt, "load_contract", lambda _: contract)
     rows = _export()
@@ -424,6 +424,8 @@ def fake_harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[dict[
                 "reason": None,
                 "ignition_delay_s": 0.2,
                 "ignition_target": row.ignition_target,
+                "source_ignition_type": row.ignition_type,
+                "applied_ignition_type": worker.applied_ignition_type(row.ignition_target, row.ignition_type),
                 "wall_time_s": 1.0,
                 "integrator_steps": 5,
             }

@@ -108,6 +108,8 @@ class WorkerResponseRow(FrozenModel):
     mole_fractions: dict[str, float] | None = None
     ignition_delay_s: float | None = None
     ignition_target: str | None = None
+    source_ignition_type: str | None = None
+    applied_ignition_type: str | None = None
     reason: str | None = None
     wall_time_s: float
     integrator_steps: int | None
