@@ -24,7 +24,7 @@ from carmel.benchmarks.contract import (
     validate_mechanism_pair,
     validate_species_inventories,
 )
-from carmel.benchmarks.revision import IDTTarget, Revision, verify_revision
+from carmel.benchmarks.revision import IDTTarget, RevisionThree, verify_revision
 from carmel.services.archive_unpack import _is_absolute_member_name
 from carmel.services.chemked import ChemkedRefusal, ChemkedRefusalReason
 
@@ -128,6 +128,7 @@ class Scoring(FrozenModel):
     baseline_present: str
     g5_merge: Literal["only-if-structural-matcher-cannot-separate-G5-from-G1;declare-before-lock"]
     secondary_idt: str
+    ohstar_ignition_criterion: Literal["d/dt max"]
     secondary_groups: tuple[Literal["shock-tube", "RCM-ideal"], ...]
     improvement: str
     speciation: str
@@ -138,7 +139,7 @@ class Scoring(FrozenModel):
 
 class Contract(FrozenModel):
     schema_version: Literal[1]
-    revision: Revision
+    revision: RevisionThree
     case: Literal["n-heptane-low-t"]
     mechanisms: dict[Literal["v_old", "v_new"], Pin]
     support_sources: tuple[Pin, ...]
