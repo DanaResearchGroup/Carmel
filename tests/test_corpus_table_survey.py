@@ -481,3 +481,61 @@ def test_resume_raises_on_a_newline_terminated_invalid_final_line(tmp_path):
     out.write_text(good.model_dump_json() + "\n" + '{"doc_id": "trunc')
 
     assert cts._load_done_doc_ids(out) == {"a" * 8}
+
+def test_end_to_end_measured_table_pdf_ingests_stores_and_replays(tmp_path):
+    fitz = pytest.importorskip("fitz")
+    from carmel.services.pdf_table_store import verify_stored_inventory
+
+    pdf = tmp_path / "measured_table.pdf"
+    doc = fitz.open()
+    page = doc.new_page(width=612, height=792)
+
+    page.insert_text((50, 70), "Table 1: Measured ignition delay times for hydrazine decomposition", fontsize=11)
+
+    rows = [
+        ["T (K)", "P (atm)", "tau (us)"],
+        ["1000", "1.2", "450"],
+        ["1050", "1.2", "310"],
+        ["1100", "1.2", "205"],
+        ["1150", "1.2", "140"],
+        ["1200", "1.2", "95"],
+    ]
+
+    x0, y0 = 50, 90
+    col_w, row_h = 120, 24
+    for r_idx, row in enumerate(rows):
+        y = y0 + r_idx * row_h
+        for c_idx, cell in enumerate(row):
+            x = x0 + c_idx * col_w
+            rect = fitz.Rect(x, y, x + col_w, y + row_h)
+            page.draw_rect(rect)
+            page.insert_text((x + 8, y + 16), cell, fontsize=10)
+
+    doc.save(pdf)
+    doc.close()
+
+    expected_sha = hashlib.sha256(pdf.read_bytes()).hexdigest()
+    workspace = tmp_path / "ws"
+    max_bytes = 10_000_000
+
+    row = cts.survey_document(workspace, pdf, max_bytes=max_bytes)
+
+    assert row.outcome is DocumentOutcome.REPORTED
+    assert row.raw_sha256 == expected_sha
+    assert row.n_candidates >= 1
+    assert row.n_stored >= 1
+    assert row.yielded is True
+
+    stored = [c for c in row.candidates if c.status == "stored"]
+    assert len(stored) >= 1
+    candidate = stored[0]
+    assert candidate.verdict == "measured"
+    assert candidate.stored_inventory_sha256 is not None
+
+    verified = verify_stored_inventory(
+        workspace,
+        expected_sha,
+        candidate.stored_inventory_sha256,
+        max_bytes=max_bytes,
+    )
+    assert verified.usable_as_table_evidence is True
