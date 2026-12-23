@@ -117,7 +117,8 @@ def idt_separation(old: dict[str, Any], new: dict[str, Any], *, seed: int = BOOT
                 "ignition_target",
                 "ignition_type",
             )
-        ):
+        ) or old_rows[key].get("applied_ignition_type") != new_rows[key].get("applied_ignition_type"):
+            # Revision 3's applied criterion is absent from earlier reports: None == None there.
             raise ValueError(f"different frozen IDT observation: {key}")
     groups = {
         group: paired_interval(

@@ -26,6 +26,19 @@ from typing import Any, Literal
 
 FFCM1_EXCITED_SHA256 = "49d61ec0c538eca831336d2ab316a0dbed212b6f4d44fa10082ab7ca071e918b"
 EXCITED_ALIASES = {"OH*": "OH*", "OHV": "OH*", "CH*": "CH*", "CHV": "CH*"}
+# Case-1 contract revision 3 (owner ruling 2026-11-28): with the appended FFCM-1 reversible OH*
+# quenching, OH* settles on a flat post-ignition plateau whose global maximum is set by
+# integrator-level wiggles. Every OH* target is therefore scored at its steepest rise, whatever
+# criterion its record stores. Keyed by the canonical EXCITED_ALIASES value; this is the one copy
+# of the rule, imported by the Cantera-free harness.
+IDT_CRITERION = "exact_target_and_source_definition_t3_v2_ohstar_ddt"
+IDT_CRITERION_BY_TARGET = {"OH*": "d/dt max"}
+
+
+def applied_ignition_type(target: str, stored: str) -> str:
+    """The criterion a row is scored by: the stored one, unless its target has a declared rule."""
+    canonical = EXCITED_ALIASES.get(target)
+    return IDT_CRITERION_BY_TARGET.get(canonical, stored) if canonical is not None else stored
 
 
 def resolve_ignition_target(target: str, species_names: list[str]) -> str | None:
@@ -271,7 +284,8 @@ def simulation_lock(row_timeout_s: float, cantera_version: str | None) -> dict[s
             "minimum_temperature_rise_k": IDT_TEMPERATURE_RISE_K,
             "reactor": "adiabatic_constant_volume_IdealGasReactor",
             "initial_state": "stored_temperature_pressure_composition",
-            "criterion": "exact_target_and_source_definition_t3_v1",
+            "criterion": IDT_CRITERION,
+            "criterion_by_target": dict(IDT_CRITERION_BY_TARGET),
             "gradient": "numpy.gradient_default_edge_order_1",
             "resolution": "t3_source_defined_idt_is_resolved_excited_relative_span_v3",
             "plog_pressure_guard": "initial_and_each_step_crossing_removed_open_brackets_v1",
@@ -924,10 +938,13 @@ def _simulate_idt_row(trimmed_path: str, row: dict[str, Any]) -> tuple[str, dict
 
     started = time.monotonic()
     target = row["ignition_target"]
+    criterion = applied_ignition_type(target, row["ignition_type"])
     result: dict[str, Any] = {
         "row_id": row["row_id"],
         "status": "refused",
         "ignition_target": target,
+        "source_ignition_type": row["ignition_type"],
+        "applied_ignition_type": criterion,
         "integrator_steps": 0,
         "wall_time_s": 0.0,
     }
@@ -943,7 +960,7 @@ def _simulate_idt_row(trimmed_path: str, row: dict[str, Any]) -> tuple[str, dict
     try:
         times, values, temperatures, steps = integrate_idt_trace(ct, gas, row)
         result["integrator_steps"] = steps
-        delay = source_defined_idt(times, values, row["ignition_type"])
+        delay = source_defined_idt(times, values, criterion)
         if delay is None:
             result["reason"] = "no_ignition_within_horizon"
         elif not math.isfinite(delay):
@@ -952,7 +969,7 @@ def _simulate_idt_row(trimmed_path: str, row: dict[str, Any]) -> tuple[str, dict
             result["reason"] = "source_delay_outside_horizon"
         elif max(temperatures) - temperatures[0] < IDT_TEMPERATURE_RISE_K:
             result["reason"] = "temperature_rise_below_minimum"
-        elif not idt_trace_is_resolved(times, values, row["ignition_type"], target):
+        elif not idt_trace_is_resolved(times, values, criterion, target):
             result["reason"] = "trace_unresolved"
         else:
             result.update(status="ok", ignition_delay_s=delay)

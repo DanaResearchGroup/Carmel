@@ -12794,7 +12794,8 @@
     "recovered": "A balanced proposed net reaction accepted by the structure-only rule recovers that type once; rates, NUIG labels and number of duplicate Arrhenius entries do not earn extra credit. Report per-type booleans and resolved member-entry coverage separately.",
     "baseline_present": "Classify the locked RMG baseline first. Baseline-present types earn baseline coverage only. Revision credit = candidate types minus baseline types; primary score = number of revision-credited types / 5. Report baseline coverage and total candidate coverage /5 separately.",
     "g5_merge": "only-if-structural-matcher-cannot-separate-G5-from-G1;declare-before-lock",
-    "secondary_idt": "Mean over scored holdout IDT points of abs(log10(tau_sim/tau_exp)); both delays finite and strictly positive in identical units and using the stored ignition definition. Smaller is better. Weight points equally; never histories or duplicated reaction entries.",
+    "secondary_idt": "Mean over scored holdout IDT points of abs(log10(tau_sim/tau_exp)); both delays finite and strictly positive in identical units and using the stored ignition definition, except that every OH* target (alias OHV) is scored at its d/dt max whatever criterion its record stores (revision 3). Smaller is better. Weight points equally; never histories or duplicated reaction entries.",
+    "ohstar_ignition_criterion": "d/dt max",
     "secondary_groups": [
       "shock-tube",
       "RCM-ideal"
@@ -12831,8 +12832,13 @@
     "Do not inspect holdout error until candidate locking; one holdout evaluation per frozen candidate. Record refusal reasons and coverage instead of selecting successful points."
   ],
   "revision": {
-    "number": 2,
-    "previous_contract_sha256": "7cd90d0594f645257b4d268c0b6c21a74429a8e32e80686c2894e20d394c94e5",
-    "reason": "Owner-authorized secondary-score revision before any candidate was scored: declare aggregate and target-chemistry scores; case 1 uses identical pinned FFCM-1 OH*/CH* chemistry for every mechanism, replacing native excited chemistry."
+    "number": 3,
+    "previous_contract_sha256": "8aa0c73cbfc59731655fcf5322cdd6b5ed119f8ab25a603b14557683933250d2",
+    "reason": "Owner ruling of 2026-11-28: score every OH* (alias OHV) ignition row by d/dt max, one uniform target rule. The appended FFCM-1 OH*/CH* submechanism has reversible quenching (OH* + M <=> OH + M), so after ignition OH* settles on a flat equilibrium plateau with OH; integrator-level wiggles on that plateau set the global maximum, and the stored Shen 2009 max criterion picked 38-1384x after the main ignition on 11 v_old rows. The stored criterion stays recorded beside the applied one; the simulation lock criterion is exact_target_and_source_definition_t3_v2_ohstar_ddt.",
+    "previous_revision": {
+      "number": 2,
+      "previous_contract_sha256": "7cd90d0594f645257b4d268c0b6c21a74429a8e32e80686c2894e20d394c94e5",
+      "reason": "Owner-authorized secondary-score revision before any candidate was scored: declare aggregate and target-chemistry scores; case 1 uses identical pinned FFCM-1 OH*/CH* chemistry for every mechanism, replacing native excited chemistry."
+    }
   }
 }

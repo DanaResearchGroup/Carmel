@@ -287,6 +287,36 @@
       "title": "Revision",
       "type": "object"
     },
+    "RevisionThree": {
+      "additionalProperties": false,
+      "description": "A revision that keeps its predecessor's record verbatim, so the chain stays checkable.",
+      "properties": {
+        "number": {
+          "const": 3,
+          "title": "Number",
+          "type": "integer"
+        },
+        "previous_contract_sha256": {
+          "title": "Previous Contract Sha256",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "previous_revision": {
+          "$ref": "#/$defs/Revision"
+        }
+      },
+      "required": [
+        "number",
+        "previous_contract_sha256",
+        "reason",
+        "previous_revision"
+      ],
+      "title": "RevisionThree",
+      "type": "object"
+    },
     "Scoring": {
       "additionalProperties": false,
       "properties": {
@@ -334,6 +364,11 @@
           "title": "Secondary Idt",
           "type": "string"
         },
+        "ohstar_ignition_criterion": {
+          "const": "d/dt max",
+          "title": "Ohstar Ignition Criterion",
+          "type": "string"
+        },
         "secondary_groups": {
           "items": {
             "enum": [
@@ -378,6 +413,7 @@
         "baseline_present",
         "g5_merge",
         "secondary_idt",
+        "ohstar_ignition_criterion",
         "secondary_groups",
         "improvement",
         "speciation",
@@ -576,7 +612,7 @@
       "type": "integer"
     },
     "revision": {
-      "$ref": "#/$defs/Revision"
+      "$ref": "#/$defs/RevisionThree"
     },
     "case": {
       "const": "n-heptane-low-t",

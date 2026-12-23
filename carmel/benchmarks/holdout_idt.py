@@ -9,7 +9,7 @@ from pathlib import Path
 from statistics import fmean
 from typing import Any, Literal
 
-from carmel.benchmarks.cantera_worker import FFCM1_EXCITED_SHA256
+from carmel.benchmarks.cantera_worker import FFCM1_EXCITED_SHA256, IDT_CRITERION_BY_TARGET, applied_ignition_type
 from carmel.benchmarks.chemkin import mechanism, normalize_for_ck2yaml
 from carmel.benchmarks.contract import read_pinned_file
 from carmel.benchmarks.holdout import (
@@ -156,6 +156,8 @@ def run_idt_harness(
     """Score the pinned case-1 holdout using the existing worker/lock/checkpoint boundary."""
     contract_bytes = read_pinned_file(contract_path)
     contract = load_contract(contract_path)
+    if contract.scoring.ohstar_ignition_criterion != IDT_CRITERION_BY_TARGET["OH*"]:
+        raise ValueError("contract and worker disagree on the OH* ignition criterion")
     raw_mechanism, raw_thermo = read_pinned_file(mechanism_path), read_pinned_file(thermo_path)
     contract.mechanisms[mechanism_key].verify(raw_mechanism)
     if hashlib.sha256(raw_thermo).hexdigest() != thermo_sha256:
@@ -224,12 +226,20 @@ def run_idt_harness(
         item = simulated[row["row_id"]]
         if item.ignition_target is not None and item.ignition_target != row["ignition_target"]:
             raise ValueError(f"worker changed ignition target: {item.row_id}")
+        applied = applied_ignition_type(row["ignition_target"], row["ignition_type"])
+        if (
+            item.source_ignition_type not in (None, row["ignition_type"])
+            or item.applied_ignition_type not in (None, applied)
+            or (item.status == "ok" and (item.source_ignition_type is None or item.applied_ignition_type is None))
+        ):
+            raise ValueError(f"worker changed ignition criterion: {item.row_id}")
         reason = item.reason if item.status == "refused" else None
         if item.status == "refused" and not reason:
             reason = "unspecified_worker_refusal"
         results.append(
             {
                 **row,
+                "applied_ignition_type": applied,
                 "status": item.status,
                 "reason": reason,
                 "ignition_delay_s": item.ignition_delay_s,

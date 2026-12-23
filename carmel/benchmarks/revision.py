@@ -15,6 +15,15 @@ class Revision(FrozenModel):
     reason: str
 
 
+class RevisionThree(FrozenModel):
+    """A revision that keeps its predecessor's record verbatim, so the chain stays checkable."""
+
+    number: Literal[3]
+    previous_contract_sha256: str
+    reason: str
+    previous_revision: Revision
+
+
 class IDTTarget(FrozenModel):
     temperature_min_k: Literal[600]
     temperature_max_k: Literal[1000]
@@ -48,7 +57,7 @@ class EtherTarget(FrozenModel):
 # Canonical full-document digests: changing a contract requires a reviewed revision
 # record AND an explicit update here. File formatting is not scientific content.
 FROZEN_REVISIONS = {
-    "n-heptane-low-t": "f9389f365e688a52815abe594d059c44bdb3438df7dbf98e387d7c1bd968520c",
+    "n-heptane-low-t": "583a47603a7c795e87aa510283ad4019be775648a3b12ba069286a39dee3e0b1",
     "n-pentane-low-t": "e83ea400fe20335c4d3661d03191c51212f5ad3adb139e8640ce13ed99848605",
     "iso-pentane-low-t": "6cebf1232e9b33f1d65ae3f0bc4232415aa52742c76a368312cb6b6158ebf6ea",
 }

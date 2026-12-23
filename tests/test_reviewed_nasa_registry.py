@@ -1,6 +1,7 @@
 """Data-driven warning reviews preserve exact pins and temperature conditions."""
 
 import dataclasses
+import hashlib
 import json
 import subprocess
 import sys
@@ -17,9 +18,17 @@ WARNING = "NasaPoly2::validate: For species EC6H13O2, discontinuity in s/R detec
 
 
 def test_existing_case2_simulation_lock_is_byte_identical():
+    # The lock is one document shared by every case. Case-1 contract revision 3 renamed its IDT
+    # criterion (was 72ece5b5ba96271f06ef0668fe5d2b64f098d53a740e05a1078e4e5a66f93497 with
+    # exact_target_and_source_definition_t3_v1); the JSR section itself is unchanged.
     assert worker.simulation_lock_sha256(600.0, "3.2.0") == (
-        "72ece5b5ba96271f06ef0668fe5d2b64f098d53a740e05a1078e4e5a66f93497"
+        "8b6e812d3c33e90741801a3cf54a7e937c14e725ec3f113f5fb42cdb8f877a44"
     )
+    lock = worker.simulation_lock(600.0, "3.2.0")
+    lock["idt"]["criterion"] = "exact_target_and_source_definition_t3_v1"
+    del lock["idt"]["criterion_by_target"]
+    canonical = json.dumps(lock, sort_keys=True, separators=(",", ":")).encode()
+    assert hashlib.sha256(canonical).hexdigest() == "72ece5b5ba96271f06ef0668fe5d2b64f098d53a740e05a1078e4e5a66f93497"
 
 
 @pytest.mark.parametrize("temperature", [None, 0, 1388, 1400, float("nan"), float("inf")])

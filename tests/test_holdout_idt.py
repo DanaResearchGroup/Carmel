@@ -407,7 +407,7 @@ def fake_harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[dict[
         mechanisms={"v_old": pin, "v_new": pin},
         thermo_source=pin,
         case="n-heptane-low-t",
-        scoring=SimpleNamespace(secondary_groups=("shock-tube", "RCM-ideal")),
+        scoring=SimpleNamespace(secondary_groups=("shock-tube", "RCM-ideal"), ohstar_ignition_criterion="d/dt max"),
     )
     monkeypatch.setattr(idt, "load_contract", lambda _: contract)
     rows = _export()
@@ -424,6 +424,8 @@ def fake_harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[dict[
                 "reason": None,
                 "ignition_delay_s": 0.2,
                 "ignition_target": row.ignition_target,
+                "source_ignition_type": row.ignition_type,
+                "applied_ignition_type": worker.applied_ignition_type(row.ignition_target, row.ignition_type),
                 "wall_time_s": 1.0,
                 "integrator_steps": 5,
             }
@@ -727,3 +729,43 @@ def test_idt_cli_routes_arguments_and_reports_gate(tmp_path: Path, monkeypatch: 
     assert Carmel.main(args) == 0
     expected["coverage_gate"]["passed"] = False
     assert Carmel.main(args) == 1
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("applied_ignition_type", "max"), ("applied_ignition_type", None), ("source_ignition_type", "d/dt max")],
+)
+def test_harness_refuses_wrong_applied_criterion(
+    fake_harness: tuple[dict[str, Any], list[dict[str, Any]]],
+    monkeypatch: pytest.MonkeyPatch,
+    field: str,
+    value: str | None,
+) -> None:
+    """Revision 3: the harness re-derives each row's applied criterion and refuses a worker that differs."""
+    kwargs, rows = fake_harness
+    rows[20].update(ignition_target="OH*", ignition_type="max")
+    report = idt.run_idt_harness(**kwargs)
+    assert report["row_results"][20]["ignition_type"] == "max"
+    assert report["row_results"][20]["applied_ignition_type"] == "d/dt max"
+    assert report["row_results"][15]["applied_ignition_type"] == "d/dt max"
+    original = idt.invoke_cantera_worker
+
+    def corrupt(*args: Any, **kw: Any) -> WorkerResponse:
+        data = original(*args, **kw).model_dump()
+        data["rows"][20][field] = value
+        return WorkerResponse.model_validate(data)
+
+    monkeypatch.setattr(idt, "invoke_cantera_worker", corrupt)
+    with pytest.raises(ValueError, match="worker changed ignition criterion"):
+        idt.run_idt_harness(**kwargs)
+
+
+def test_harness_refuses_a_contract_whose_ohstar_rule_differs(
+    fake_harness: tuple[dict[str, Any], list[dict[str, Any]]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kwargs, _ = fake_harness
+    contract = idt.load_contract(kwargs["contract_path"])
+    monkeypatch.setattr(contract.scoring, "ohstar_ignition_criterion", "max")
+    monkeypatch.setattr(idt, "invoke_cantera_worker", lambda *a, **k: pytest.fail("worker must not launch"))
+    with pytest.raises(ValueError, match="OH\\* ignition criterion"):
+        idt.run_idt_harness(**kwargs)
