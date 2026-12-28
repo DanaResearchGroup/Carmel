@@ -1,1 +1,12 @@
-{"signedContributors":[]}
+{
+  "signedContributors": [
+    {
+      "name": "or1993nae-web",
+      "id": 371339596,
+      "comment_id": 8149110820,
+      "created_at": "2026-12-28T11:43:37Z",
+      "repoId": 1201542498,
+      "pullRequestNo": 103
+    }
+  ]
+}
