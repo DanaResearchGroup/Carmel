@@ -482,37 +482,68 @@ def test_resume_raises_on_a_newline_terminated_invalid_final_line(tmp_path):
 
     assert cts._load_done_doc_ids(out) == {"a" * 8}
 
+
+def _minimal_measured_table_pdf() -> bytes:
+    """Build a small valid single-page PDF containing text lines for a measured table."""
+    lines = [
+        "Table 1: Measured ignition delay times for hydrazine decomposition",
+        "T (K)    P (atm)    tau (us)",
+        "1000     1.2        450",
+        "1050     1.2        310",
+        "1100     1.2        205",
+        "1150     1.2        140",
+        "1200     1.2        95",
+    ]
+    ops = ["BT", "/F1 10 Tf", "50 740 Td", "16 TL"]
+    for i, line in enumerate(lines):
+        escaped = line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+        if i == 0:
+            ops.append(f"({escaped}) Tj")
+        else:
+            ops.append(f"T* ({escaped}) Tj")
+    ops.append("ET")
+    stream = "\n".join(ops).encode("ascii")
+
+    objects = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        (
+            b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n"
+        ),
+        b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n",
+        (
+            f"5 0 obj\n<< /Length {len(stream)} >>\nstream\n".encode("ascii")
+            + stream
+            + b"\nendstream\nendobj\n"
+        ),
+    ]
+
+    buf = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for obj in objects:
+        offsets.append(len(buf))
+        buf.extend(obj)
+    xref_pos = len(buf)
+    buf.extend(f"xref\n0 {len(objects) + 1}\n".encode("ascii"))
+    buf.extend(b"0000000000 65535 f \n")
+    for off in offsets[1:]:
+        buf.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+    buf.extend(
+        (
+            f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
+            f"startxref\n{xref_pos}\n%%EOF\n"
+        ).encode("ascii")
+    )
+    return bytes(buf)
+
+
 def test_end_to_end_measured_table_pdf_ingests_stores_and_replays(tmp_path):
-    fitz = pytest.importorskip("fitz")
+    require_pypdf()
     from carmel.services.pdf_table_store import verify_stored_inventory
 
     pdf = tmp_path / "measured_table.pdf"
-    doc = fitz.open()
-    page = doc.new_page(width=612, height=792)
-
-    page.insert_text((50, 70), "Table 1: Measured ignition delay times for hydrazine decomposition", fontsize=11)
-
-    rows = [
-        ["T (K)", "P (atm)", "tau (us)"],
-        ["1000", "1.2", "450"],
-        ["1050", "1.2", "310"],
-        ["1100", "1.2", "205"],
-        ["1150", "1.2", "140"],
-        ["1200", "1.2", "95"],
-    ]
-
-    x0, y0 = 50, 90
-    col_w, row_h = 120, 24
-    for r_idx, row in enumerate(rows):
-        y = y0 + r_idx * row_h
-        for c_idx, cell in enumerate(row):
-            x = x0 + c_idx * col_w
-            rect = fitz.Rect(x, y, x + col_w, y + row_h)
-            page.draw_rect(rect)
-            page.insert_text((x + 8, y + 16), cell, fontsize=10)
-
-    doc.save(pdf)
-    doc.close()
+    pdf.write_bytes(_minimal_measured_table_pdf())
 
     expected_sha = hashlib.sha256(pdf.read_bytes()).hexdigest()
     workspace = tmp_path / "ws"
@@ -529,6 +560,8 @@ def test_end_to_end_measured_table_pdf_ingests_stores_and_replays(tmp_path):
     stored = [c for c in row.candidates if c.status == "stored"]
     assert len(stored) >= 1
     candidate = stored[0]
+    # classify_table marks this as measured based on the units in the header cells
+    # and the numeric column stepping steadily through a range, not the caption text.
     assert candidate.verdict == "measured"
     assert candidate.stored_inventory_sha256 is not None
 
@@ -539,3 +572,4 @@ def test_end_to_end_measured_table_pdf_ingests_stores_and_replays(tmp_path):
         max_bytes=max_bytes,
     )
     assert verified.usable_as_table_evidence is True
+
